@@ -50,10 +50,25 @@
 // ▼ Apps Script のデプロイURL
 const API_URL = 'https://script.google.com/macros/s/AKfycbzwOwtz5QmfKbSvoN3Cg94n1G60ykpZ1nfcqxh8x1o7V1CLNFXegtDuJiS85fkqMCUUgQ/exec';
 
-fetch(API_URL + '?api=1')
-  .then(r => r.json())
-  .then(render)
-  .catch(e => document.getElementById('upd').textContent = 'エラー：' + e.message);
+const cbName = '__usMacroCb_' + Date.now();
+const script = document.createElement('script');
+
+window[cbName] = function (d) {
+  try {
+    render(d);
+  } finally {
+    delete window[cbName];
+    script.remove();
+  }
+};
+
+script.src = API_URL + '?api=1&callback=' + encodeURIComponent(cbName);
+script.onerror = function () {
+  delete window[cbName];
+  script.remove();
+  document.getElementById('upd').textContent = 'エラー：JSONP読み込み失敗';
+};
+document.body.appendChild(script);
 
 const num = x => (x === '' || x == null) ? null : Number(String(x).replace(/,/g, ''));
 const col = (t, name) => { const i = t.header.indexOf(name); return i < 0 ? [] : t.rows.map(r => num(r[i])); };
