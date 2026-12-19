@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<base target="_blank">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>米国マクロ＆マーケット</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+  header{padding:12px 16px;background:#1e293b;position:sticky;top:0;z-index:10}
+  h1{font-size:18px;margin:0}.sub{font-size:12px;color:#94a3b8;margin-top:2px}
+  .alert{margin:12px 12px 0;padding:10px;border-radius:10px;background:#7f1d1d;font-size:13px;white-space:pre-wrap;display:none}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:12px}
+  .card{background:#1e293b;border-radius:10px;padding:10px}
+  .n{font-size:12px;color:#94a3b8}.v{font-size:20px;font-weight:700;margin:2px 0}
+  .up{color:#4ade80;font-size:13px}.down{color:#f87171;font-size:13px}
+  section{padding:0 12px 12px}
+  .panel{background:#1e293b;border-radius:10px;padding:12px;margin-bottom:12px}
+  h2{font-size:15px;margin:0 0 8px}
+  pre{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;margin:0}
+  ul{padding-left:18px;margin:0} li{font-size:13px;margin-bottom:6px} a{color:#93c5fd}
+  table{width:100%;border-collapse:collapse;font-size:12px} td,th{border-bottom:1px solid #334155;padding:4px;text-align:left}
+  .ok{color:#4ade80}.ng{color:#fbbf24}
+  .tag{font-size:11px;background:#334155;border-radius:4px;padding:1px 5px;margin-right:4px}
+  .tm{background:#b45309;color:#fff}
+</style>
+</head>
+<body>
+<header><h1>米国マクロ＆マーケット</h1><div class="sub" id="upd">読み込み中…</div></header>
+
+<div class="alert" id="alert"></div>
+<div class="grid" id="cards"></div>
+
+<section>
+  <div class="panel"><h2>今後の予定（14日間）</h2><ul id="events"></ul></div>
+  <div class="panel" id="aiPanel" style="display:none"><h2>AI要約</h2><pre id="rAi"></pre></div>
+  <div class="panel"><h2>米金利（短期・長期）</h2><canvas id="cRates"></canvas></div>
+  <div class="panel"><h2>日米金利差（10年）とドル円</h2><canvas id="cSpread"></canvas></div>
+  <div class="panel"><h2>ドル指数（DXY）</h2><canvas id="cDxy"></canvas></div>
+  <div class="panel"><h2>CPI・PCE（前年比 %）</h2><canvas id="cInf"></canvas></div>
+  <div class="panel"><h2>NFP（前月差・千人）／失業率</h2><canvas id="cNfp"></canvas></div>
+  <div class="panel"><h2>マーケットレポート</h2><pre id="rMkt"></pre></div>
+  <div class="panel"><h2>地政学リスクレポート</h2><pre id="rGeo"></pre></div>
+  <div class="panel"><h2>ニュース</h2><ul id="news"></ul></div>
+  <div class="panel"><h2>データ更新状況</h2><div id="status"></div></div>
+</section>
+
+<script>
+// ▼ Apps Script のデプロイURL
+const API_URL = 'https://script.google.com/macros/s/AKfycbzwOwtz5QmfKbSvoN3Cg94n1G60ykpZ1nfcqxh8x1o7V1CLNFXegtDuJiS85fkqMCUUgQ/exec';
+
+fetch(API_URL + '?api=1')
+  .then(r => r.json())
+  .then(render)
+  .catch(e => document.getElementById('upd').textContent = 'エラー：' + e.message);
+
+const num = x => (x === '' || x == null) ? null : Number(String(x).replace(/,/g, ''));
+const col = (t, name) => { const i = t.header.indexOf(name); return i < 0 ? [] : t.rows.map(r => num(r[i])); };
+const lbl = t => t.rows.map(r => r[0]);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function chart(id, labels, sets, dual) {
+  const scales = { x: { ticks: { color: '#94a3b8', maxTicksLimit: 6 } }, y: { ticks: { color: '#94a3b8' } } };
+  if (dual) scales.y1 = { position: 'right', ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false } };
+  new Chart(document.getElementById(id), {
+    type: 'line',
+    data: { labels, datasets: sets.map(s => ({ label: s.l, data: s.d, type: s.t || 'line', yAxisID: s.y || 'y',
+      borderWidth: 2, pointRadius: 0, spanGaps: true })) },
+    options: { responsive: true, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#e2e8f0', boxWidth: 12 } } }, scales }
+  });
+}
+
+function render(d) {
+  document.getElementById('upd').textContent = '最終更新：' + (d.updated || '-');
+  const rep = {};
+  d.report.rows.forEach(r => rep[r[0]] = r[1]);
+
+  // アラート
+  if (rep['アラート'] && rep['アラート'] !== '該当なし') {
+    const a = document.getElementById('alert');
+    a.textContent = '⚠ アラート\n' + rep['アラート'];
+    a.style.display = 'block';
+  }
+
+  // カード
+  const cards = document.getElementById('cards');
+  d.market.header.slice(1).forEach(name => {
+    const v = col(d.market, name).filter(x => x != null);
+    if (v.length < 2) return;
+    const a = v[v.length - 1], b = v[v.length - 2], c = a - b;
+    const isYield = name.indexOf('利回り') >= 0 || name.indexOf('金利差') >= 0;
+    const txt = isYield ? (c >= 0 ? '+' : '') + (c * 100).toFixed(1) + 'bp' : (c >= 0 ? '+' : '') + (c / b * 100).toFixed(2) + '%';
+    cards.insertAdjacentHTML('beforeend',
+      `<div class="card"><div class="n">${esc(name)}</div><div class="v">${a.toLocaleString('ja-JP',{maximumFractionDigits:3})}</div><div class="${c >= 0 ? 'up' : 'down'}">${txt}</div></div>`);
+  });
+  ['CPI前年比', 'コアPCE前年比', 'NFP前月差(千人)', '失業率'].forEach(name => {
+    const v = col(d.macro, name), i = v.map(x => x != null).lastIndexOf(true);
+    if (i < 0) return;
+    cards.insertAdjacentHTML('beforeend',
+      `<div class="card"><div class="n">${esc(name)}</div><div class="v">${v[i].toLocaleString('ja-JP')}</div><div class="n">${d.macro.rows[i][0].slice(0, 7)}</div></div>`);
+  });
+
+  // 予定
+  document.getElementById('events').innerHTML = d.events.length
+    ? d.events.map(e => `<li>${e.tomorrow ? '<span class="tag tm">明日</span>' : ''}${esc(e.d)} ${esc(e.name)}${e.lv ? ' <span class="tag">' + esc(e.lv) + '</span>' : ''}${e.memo ? ' <span class="n">' + esc(e.memo) + '</span>' : ''}</li>`).join('')
+    : '<li class="n">Calendarシートに予定を登録してください</li>';
+
+  // AI要約
+  if (rep['AI要約']) {
+    document.getElementById('aiPanel').style.display = 'block';
+    document.getElementById('rAi').textContent = rep['AI要約'];
+  }
+
+  // グラフ
+  chart('cRates', lbl(d.rates), [
+    { l: '3ヶ月', d: col(d.rates, '米3ヶ月債') }, { l: '2年', d: col(d.rates, '米2年債') },
+    { l: '10年', d: col(d.rates, '米10年債') }, { l: 'FF実効', d: col(d.rates, 'FF実効金利') }
+  ]);
+  chart('cSpread', lbl(d.market), [
+    { l: '日米金利差(%)', d: col(d.market, '日米金利差(10年)') },
+    { l: 'ドル円(右軸)', d: col(d.market, 'ドル円'), y: 'y1' }
+  ], true);
+  chart('cDxy', lbl(d.market), [{ l: 'DXY', d: col(d.market, 'ドル指数(DXY)') }]);
+  chart('cInf', lbl(d.macro).map(x => x.slice(0, 7)), [
+    { l: 'CPI', d: col(d.macro, 'CPI前年比') }, { l: 'コアCPI', d: col(d.macro, 'コアCPI前年比') },
+    { l: 'PCE', d: col(d.macro, 'PCE前年比') }, { l: 'コアPCE', d: col(d.macro, 'コアPCE前年比') }
+  ]);
+  chart('cNfp', lbl(d.macro).map(x => x.slice(0, 7)), [
+    { l: 'NFP(千人)', d: col(d.macro, 'NFP前月差(千人)'), t: 'bar' },
+    { l: '失業率(%)', d: col(d.macro, '失業率'), y: 'y1' }
+  ], true);
+
+  // レポート・ニュース・状況
+  document.getElementById('rMkt').textContent = rep['マーケット'] || '';
+  document.getElementById('rGeo').textContent = rep['地政学'] || '';
+  document.getElementById('news').innerHTML = d.news.rows.map(r =>
+    `<li><span class="tag">${esc(r[0])}</span><a href="${esc(r[2])}">${esc(r[1])}</a> <span class="n">${esc(r[3])}</span></li>`).join('');
+  document.getElementById('status').innerHTML = '<table><tr><th>項目</th><th>最新</th><th>状態</th></tr>' +
+    d.status.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="${['確定','最新発表値','参考'].indexOf(r[3]) >= 0 ? 'ok' : 'ng'}">${esc(r[3])}</td></tr>`).join('') +
+    '</table>';
+}
+</script>
+</body>
+</html>
