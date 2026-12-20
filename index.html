@@ -37,7 +37,7 @@
   <div class="panel" id="aiPanel" style="display:none"><h2>AI要約</h2><pre id="rAi"></pre></div>
   <div class="panel"><h2>米金利（短期・長期）</h2><canvas id="cRates"></canvas></div>
   <div class="panel"><h2>日米金利差（10年）とドル円</h2><canvas id="cSpread"></canvas></div>
-  <div class="panel"><h2>ドル指数（DXY）</h2><canvas id="cDxy"></canvas></div>
+  <div class="panel"><h2>米ドル広範指数（DTWEXBGS）</h2><canvas id="cDxy"></canvas></div>
   <div class="panel"><h2>CPI・PCE（前年比 %）</h2><canvas id="cInf"></canvas></div>
   <div class="panel"><h2>NFP（前月差・千人）／失業率</h2><canvas id="cNfp"></canvas></div>
   <div class="panel"><h2>マーケットレポート</h2><pre id="rMkt"></pre></div>
@@ -72,6 +72,14 @@ document.body.appendChild(script);
 
 const num = x => (x === '' || x == null) ? null : Number(String(x).replace(/,/g, ''));
 const col = (t, name) => { const i = t.header.indexOf(name); return i < 0 ? [] : t.rows.map(r => num(r[i])); };
+const colAny = (t, names) => {
+  const header = (t && t.header) || [];
+  for (const name of names) {
+    const i = header.findIndex(h => String(h || '').trim() === name);
+    if (i >= 0) return t.rows.map(r => num(r[i]));
+  }
+  return [];
+};
 const lbl = t => t.rows.map(r => r[0]);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -137,7 +145,8 @@ function render(d) {
     { l: '日米金利差(%)', d: col(d.market, '日米金利差(10年)') },
     { l: 'ドル円(右軸)', d: col(d.market, 'ドル円'), y: 'y1' }
   ], true);
-  chart('cDxy', lbl(d.market), [{ l: 'DXY', d: col(d.market, 'ドル指数(DXY)') }]);
+  const dxySeries = colAny(d.market, ['米ドル広範指数', 'ドル指数(DXY)', 'DXY', 'ドル指数']);
+  chart('cDxy', lbl(d.market), [{ l: '米ドル広範指数 (DTWEXBGS)', d: dxySeries }]);
   chart('cInf', lbl(d.macro).map(x => x.slice(0, 7)), [
     { l: 'CPI', d: col(d.macro, 'CPI前年比') }, { l: 'コアCPI', d: col(d.macro, 'コアCPI前年比') },
     { l: 'PCE', d: col(d.macro, 'PCE前年比') }, { l: 'コアPCE', d: col(d.macro, 'コアPCE前年比') }
