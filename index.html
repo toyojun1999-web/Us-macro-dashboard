@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <base target="_blank">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>米国マクロ＆マーケット</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
@@ -11,6 +14,7 @@
   header{padding:12px 16px;background:#1e293b;position:sticky;top:0;z-index:10}
   h1{font-size:18px;margin:0}.sub{font-size:12px;color:#94a3b8;margin-top:2px}
   .alert{margin:12px 12px 0;padding:10px;border-radius:10px;background:#7f1d1d;font-size:13px;white-space:pre-wrap;display:none}
+  .err{margin:12px 12px 0;padding:10px;border-radius:10px;background:#78350f;font-size:13px;white-space:pre-wrap;display:none}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:12px}
   .card{background:#1e293b;border-radius:10px;padding:10px}
   .n{font-size:12px;color:#94a3b8}.v{font-size:20px;font-weight:700;margin:2px 0}
@@ -18,28 +22,49 @@
   section{padding:0 12px 12px}
   .panel{background:#1e293b;border-radius:10px;padding:12px;margin-bottom:12px}
   h2{font-size:15px;margin:0 0 8px}
+  h3{font-size:13px;color:#94a3b8;margin:0 12px 4px}
   pre{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;margin:0}
   ul{padding-left:18px;margin:0} li{font-size:13px;margin-bottom:6px} a{color:#93c5fd}
   table{width:100%;border-collapse:collapse;font-size:12px} td,th{border-bottom:1px solid #334155;padding:4px;text-align:left}
   .ok{color:#4ade80}.ng{color:#fbbf24}
   .tag{font-size:11px;background:#334155;border-radius:4px;padding:1px 5px;margin-right:4px}
   .tm{background:#b45309;color:#fff}
+  button{background:#334155;color:#e2e8f0;border:0;border-radius:6px;padding:4px 10px;font-size:12px;margin-top:6px;cursor:pointer}
 </style>
 </head>
 <body>
-<header><h1>米国マクロ＆マーケット</h1><div class="sub" id="upd">読み込み中…</div></header>
+<header>
+  <h1>米国マクロ＆マーケット</h1>
+  <div class="sub" id="upd">読み込み中…</div>
+  <button type="button" onclick="location.reload()">再読み込み</button>
+</header>
 
 <div class="alert" id="alert"></div>
-<div class="grid" id="cards"></div>
+<div class="err" id="err"></div>
+
+<h3>マーケット</h3>
+<div class="grid" id="cardsMkt"></div>
+<h3>金利</h3>
+<div class="grid" id="cardsRates"></div>
+<h3>景気・インフレ</h3>
+<div class="grid" id="cardsMacro"></div>
 
 <section>
   <div class="panel"><h2>今後の予定（14日間）</h2><ul id="events"></ul></div>
   <div class="panel" id="aiPanel" style="display:none"><h2>AI要約</h2><pre id="rAi"></pre></div>
+
   <div class="panel"><h2>米金利（短期・長期）</h2><canvas id="cRates"></canvas></div>
+  <div class="panel"><h2>長短金利差（10年-3M）／実質金利（10年）</h2><canvas id="cCurve"></canvas></div>
   <div class="panel"><h2>日米金利差（10年）とドル円</h2><canvas id="cSpread"></canvas></div>
   <div class="panel"><h2>米ドル広範指数（DTWEXBGS）</h2><canvas id="cDxy"></canvas></div>
+  <div class="panel"><h2>S&amp;P500／VIX</h2><canvas id="cEq"></canvas></div>
+  <div class="panel"><h2>HYスプレッド（%）</h2><canvas id="cHy"></canvas></div>
+
   <div class="panel"><h2>CPI・PCE（前年比 %）</h2><canvas id="cInf"></canvas></div>
+  <div class="panel"><h2>期待インフレ率（10年）／平均時給前年比</h2><canvas id="cWage"></canvas></div>
   <div class="panel"><h2>NFP（前月差・千人）／失業率</h2><canvas id="cNfp"></canvas></div>
+  <div class="panel"><h2>新規失業保険申請（4週平均）／実質GDP成長率</h2><canvas id="cGdp"></canvas></div>
+
   <div class="panel"><h2>マーケットレポート</h2><pre id="rMkt"></pre></div>
   <div class="panel"><h2>地政学リスクレポート</h2><pre id="rGeo"></pre></div>
   <div class="panel"><h2>ニュース</h2><ul id="news"></ul></div>
@@ -47,46 +72,93 @@
 </section>
 
 <script>
-// ▼ Apps Script のデプロイURL
+// ▼ Apps Script のデプロイURL（新バージョンでデプロイ後もURLは同じ）
 const API_URL = 'https://script.google.com/macros/s/AKfycbzwOwtz5QmfKbSvoN3Cg94n1G60ykpZ1nfcqxh8x1o7V1CLNFXegtDuJiS85fkqMCUUgQ/exec';
+const TIMEOUT_MS = 30000;
 
-const cbName = '__usMacroCb_' + Date.now();
-const script = document.createElement('script');
+function showError(msg) {
+  const e = document.getElementById('err');
+  e.textContent = '⚠ ' + msg;
+  e.style.display = 'block';
+  document.getElementById('upd').textContent = 'エラーが発生しました';
+}
 
-window[cbName] = function (d) {
-  try {
-    render(d);
-  } finally {
-    delete window[cbName];
+// ---- JSONP 読み込み（キャッシュ回避・タイムアウト付き）----
+(function load() {
+  const cbName = '__usMacroCb_' + Date.now();
+  const script = document.createElement('script');
+  let done = false;
+
+  const cleanup = () => {
+    done = true;
+    try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
     script.remove();
-  }
-};
+  };
 
-script.src = API_URL + '?api=1&callback=' + encodeURIComponent(cbName);
-script.onerror = function () {
-  delete window[cbName];
-  script.remove();
-  document.getElementById('upd').textContent = 'エラー：JSONP読み込み失敗';
-};
-document.body.appendChild(script);
+  const timer = setTimeout(() => {
+    if (done) return;
+    cleanup();
+    showError('データの取得がタイムアウトしました。Apps Scriptのデプロイ状態（アクセス権：全員）を確認してください。');
+  }, TIMEOUT_MS);
 
-const num = x => (x === '' || x == null) ? null : Number(String(x).replace(/,/g, ''));
-const col = (t, name) => { const i = t.header.indexOf(name); return i < 0 ? [] : t.rows.map(r => num(r[i])); };
-const colAny = (t, names) => {
-  const header = (t && t.header) || [];
-  for (const name of names) {
-    const i = header.findIndex(h => String(h || '').trim() === name);
-    if (i >= 0) return t.rows.map(r => num(r[i]));
-  }
-  return [];
+  window[cbName] = function (d) {
+    clearTimeout(timer);
+    cleanup();
+    try {
+      render(d);
+    } catch (err) {
+      console.error(err);
+      showError('表示処理でエラー：' + (err && err.message ? err.message : err));
+    }
+  };
+
+  script.src = API_URL + '?api=1&callback=' + encodeURIComponent(cbName) + '&_=' + Date.now();
+  script.onerror = function () {
+    clearTimeout(timer);
+    cleanup();
+    showError('JSONP読み込み失敗：API_URLが正しいか、Apps Scriptが「全員」に公開されているか確認してください。');
+  };
+  document.body.appendChild(script);
+})();
+
+// ---- ユーティリティ ----
+const EMPTY = { header: [], rows: [] };
+const tbl = t => (t && Array.isArray(t.header) && Array.isArray(t.rows)) ? t : EMPTY;
+const num = x => {
+  if (x === '' || x == null) return null;
+  const n = Number(String(x).replace(/[,%]/g, ''));
+  return isNaN(n) ? null : n;
 };
-const lbl = t => t.rows.map(r => r[0]);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const idxOf = (t, names) => {
+  const list = Array.isArray(names) ? names : [names];
+  for (const name of list) {
+    const i = t.header.findIndex(h => String(h || '').trim() === name);
+    if (i >= 0) return i;
+  }
+  return -1;
+};
+const col = (t, names) => { const i = idxOf(t, names); return i < 0 ? [] : t.rows.map(r => num(r[i])); };
+const lbl = t => t.rows.map(r => String(r[0] || ''));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (v, digits) => v.toLocaleString('ja-JP', { maximumFractionDigits: digits == null ? 3 : digits });
+
+// 日付順に並べ替え（シートの並びが崩れていても正しく表示）
+function sortByDate(t) {
+  const rows = t.rows.slice().sort((a, b) =>
+    String(a[0]).replace(/\//g, '-').localeCompare(String(b[0]).replace(/\//g, '-')));
+  return { header: t.header, rows };
+}
 
 function chart(id, labels, sets, dual) {
+  const el = document.getElementById(id);
+  if (!el || !labels.length) return;
+  if (sets.every(s => !s.d.some(v => v != null))) {
+    el.insertAdjacentHTML('afterend', '<div class="n">データなし</div>');
+    return;
+  }
   const scales = { x: { ticks: { color: '#94a3b8', maxTicksLimit: 6 } }, y: { ticks: { color: '#94a3b8' } } };
   if (dual) scales.y1 = { position: 'right', ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false } };
-  new Chart(document.getElementById(id), {
+  new Chart(el, {
     type: 'line',
     data: { labels, datasets: sets.map(s => ({ label: s.l, data: s.d, type: s.t || 'line', yAxisID: s.y || 'y',
       borderWidth: 2, pointRadius: 0, spanGaps: true })) },
@@ -95,10 +167,48 @@ function chart(id, labels, sets, dual) {
   });
 }
 
+// 前回比カード（日次・週次系列）
+function addDiffCard(boxId, t, name, label, bpMode) {
+  const vals = col(t, name).filter(x => x != null);
+  if (vals.length < 1) return;
+  const a = vals[vals.length - 1];
+  let diffHtml = '';
+  if (vals.length >= 2) {
+    const b = vals[vals.length - 2], c = a - b;
+    const txt = bpMode
+      ? (c >= 0 ? '+' : '') + (c * 100).toFixed(1) + 'bp'
+      : (b !== 0 ? (c >= 0 ? '+' : '') + (c / b * 100).toFixed(2) + '%' : '');
+    diffHtml = `<div class="${c >= 0 ? 'up' : 'down'}">${txt}</div>`;
+  }
+  document.getElementById(boxId).insertAdjacentHTML('beforeend',
+    `<div class="card"><div class="n">${esc(label || (Array.isArray(name) ? name[0] : name))}</div><div class="v">${fmt(a)}</div>${diffHtml}</div>`);
+}
+
+// 最新値カード（月次・四半期系列）
+function addLatestCard(boxId, t, name, unit) {
+  const v = col(t, name);
+  let i = -1;
+  for (let k = v.length - 1; k >= 0; k--) { if (v[k] != null) { i = k; break; } }
+  if (i < 0) return;
+  document.getElementById(boxId).insertAdjacentHTML('beforeend',
+    `<div class="card"><div class="n">${esc(name)}</div><div class="v">${fmt(v[i], 2)}${unit || ''}</div><div class="n">${esc(String(t.rows[i][0]).slice(0, 7))}</div></div>`);
+}
+
+// ---- 描画 ----
 function render(d) {
+  if (!d || typeof d !== 'object') throw new Error('APIの応答が不正です');
+
+  const market = sortByDate(tbl(d.market));
+  const rates  = sortByDate(tbl(d.rates));
+  const macro  = sortByDate(tbl(d.macro));
+  const report = tbl(d.report);
+  const news   = tbl(d.news);
+  const status = tbl(d.status);
+  const events = Array.isArray(d.events) ? d.events : [];
+
   document.getElementById('upd').textContent = '最終更新：' + (d.updated || '-');
   const rep = {};
-  d.report.rows.forEach(r => rep[r[0]] = r[1]);
+  report.rows.forEach(r => rep[r[0]] = r[1]);
 
   // アラート
   if (rep['アラート'] && rep['アラート'] !== '該当なし') {
@@ -107,27 +217,34 @@ function render(d) {
     a.style.display = 'block';
   }
 
-  // カード
-  const cards = document.getElementById('cards');
-  d.market.header.slice(1).forEach(name => {
-    const v = col(d.market, name).filter(x => x != null);
-    if (v.length < 2) return;
-    const a = v[v.length - 1], b = v[v.length - 2], c = a - b;
-    const isYield = name.indexOf('利回り') >= 0 || name.indexOf('金利差') >= 0;
-    const txt = isYield ? (c >= 0 ? '+' : '') + (c * 100).toFixed(1) + 'bp' : (c >= 0 ? '+' : '') + (c / b * 100).toFixed(2) + '%';
-    cards.insertAdjacentHTML('beforeend',
-      `<div class="card"><div class="n">${esc(name)}</div><div class="v">${a.toLocaleString('ja-JP',{maximumFractionDigits:3})}</div><div class="${c >= 0 ? 'up' : 'down'}">${txt}</div></div>`);
-  });
-  ['CPI前年比', 'コアPCE前年比', 'NFP前月差(千人)', '失業率'].forEach(name => {
-    const v = col(d.macro, name), i = v.map(x => x != null).lastIndexOf(true);
-    if (i < 0) return;
-    cards.insertAdjacentHTML('beforeend',
-      `<div class="card"><div class="n">${esc(name)}</div><div class="v">${v[i].toLocaleString('ja-JP')}</div><div class="n">${d.macro.rows[i][0].slice(0, 7)}</div></div>`);
-  });
+  // カード：マーケット
+  addDiffCard('cardsMkt', market, 'ドル円');
+  addDiffCard('cardsMkt', market, ['ドル指数(DXY)', '米ドル広範指数', 'DXY', 'ドル指数'], 'ドル指数(DTWEXBGS)');
+  addDiffCard('cardsMkt', market, 'S&P500');
+  addDiffCard('cardsMkt', market, 'VIX');
+  addDiffCard('cardsMkt', market, 'HYスプレッド', null, true);
+  addDiffCard('cardsMkt', market, '日米金利差(10年)', null, true);
+
+  // カード：金利
+  addDiffCard('cardsRates', rates, 'FF実効金利', null, true);
+  addDiffCard('cardsRates', rates, '米2年債', null, true);
+  addDiffCard('cardsRates', rates, '米10年債', null, true);
+  addDiffCard('cardsRates', rates, '長短金利差(10年-3M)', null, true);
+  addDiffCard('cardsRates', rates, '実質金利(10年)', null, true);
+
+  // カード：景気・インフレ
+  addLatestCard('cardsMacro', macro, 'CPI前年比', '%');
+  addLatestCard('cardsMacro', macro, 'コアPCE前年比', '%');
+  addLatestCard('cardsMacro', macro, 'NFP前月差(千人)');
+  addLatestCard('cardsMacro', macro, '失業率', '%');
+  addLatestCard('cardsMacro', macro, '実質GDP成長率', '%');
+  addLatestCard('cardsMacro', macro, '新規失業保険申請(4週平均)');
+  addLatestCard('cardsMacro', macro, '期待インフレ率(10年)', '%');
+  addLatestCard('cardsMacro', macro, '平均時給前年比', '%');
 
   // 予定
-  document.getElementById('events').innerHTML = d.events.length
-    ? d.events.map(e => `<li>${e.tomorrow ? '<span class="tag tm">明日</span>' : ''}${esc(e.d)} ${esc(e.name)}${e.lv ? ' <span class="tag">' + esc(e.lv) + '</span>' : ''}${e.memo ? ' <span class="n">' + esc(e.memo) + '</span>' : ''}</li>`).join('')
+  document.getElementById('events').innerHTML = events.length
+    ? events.map(e => `<li>${e.tomorrow ? '<span class="tag tm">明日</span>' : ''}${esc(e.d)} ${esc(e.name)}${e.lv ? ' <span class="tag">' + esc(e.lv) + '</span>' : ''}${e.memo ? ' <span class="n">' + esc(e.memo) + '</span>' : ''}</li>`).join('')
     : '<li class="n">Calendarシートに予定を登録してください</li>';
 
   // AI要約
@@ -136,33 +253,59 @@ function render(d) {
     document.getElementById('rAi').textContent = rep['AI要約'];
   }
 
-  // グラフ
-  chart('cRates', lbl(d.rates), [
-    { l: '3ヶ月', d: col(d.rates, '米3ヶ月債') }, { l: '2年', d: col(d.rates, '米2年債') },
-    { l: '10年', d: col(d.rates, '米10年債') }, { l: 'FF実効', d: col(d.rates, 'FF実効金利') }
+  // グラフ：金利
+  chart('cRates', lbl(rates), [
+    { l: '3ヶ月', d: col(rates, '米3ヶ月債') }, { l: '2年', d: col(rates, '米2年債') },
+    { l: '10年', d: col(rates, '米10年債') }, { l: 'FF実効', d: col(rates, 'FF実効金利') }
   ]);
-  chart('cSpread', lbl(d.market), [
-    { l: '日米金利差(%)', d: col(d.market, '日米金利差(10年)') },
-    { l: 'ドル円(右軸)', d: col(d.market, 'ドル円'), y: 'y1' }
+  chart('cCurve', lbl(rates), [
+    { l: '長短金利差(10年-3M)', d: col(rates, '長短金利差(10年-3M)') },
+    { l: '実質金利(10年)', d: col(rates, '実質金利(10年)') }
+  ]);
+
+  // グラフ：マーケット
+  chart('cSpread', lbl(market), [
+    { l: '日米金利差(%)', d: col(market, '日米金利差(10年)') },
+    { l: 'ドル円(右軸)', d: col(market, 'ドル円'), y: 'y1' }
   ], true);
-  const dxySeries = colAny(d.market, ['米ドル広範指数', 'ドル指数(DXY)', 'DXY', 'ドル指数']);
-  chart('cDxy', lbl(d.market), [{ l: '米ドル広範指数 (DTWEXBGS)', d: dxySeries }]);
-  chart('cInf', lbl(d.macro).map(x => x.slice(0, 7)), [
-    { l: 'CPI', d: col(d.macro, 'CPI前年比') }, { l: 'コアCPI', d: col(d.macro, 'コアCPI前年比') },
-    { l: 'PCE', d: col(d.macro, 'PCE前年比') }, { l: 'コアPCE', d: col(d.macro, 'コアPCE前年比') }
+  chart('cDxy', lbl(market), [
+    { l: '米ドル広範指数 (DTWEXBGS)', d: col(market, ['ドル指数(DXY)', '米ドル広範指数', 'DXY', 'ドル指数']) }
   ]);
-  chart('cNfp', lbl(d.macro).map(x => x.slice(0, 7)), [
-    { l: 'NFP(千人)', d: col(d.macro, 'NFP前月差(千人)'), t: 'bar' },
-    { l: '失業率(%)', d: col(d.macro, '失業率'), y: 'y1' }
+  chart('cEq', lbl(market), [
+    { l: 'S&P500', d: col(market, 'S&P500') },
+    { l: 'VIX(右軸)', d: col(market, 'VIX'), y: 'y1' }
+  ], true);
+  chart('cHy', lbl(market), [
+    { l: 'HYスプレッド(%)', d: col(market, 'HYスプレッド') }
+  ]);
+
+  // グラフ：マクロ
+  const mLbl = lbl(macro).map(x => x.slice(0, 7));
+  chart('cInf', mLbl, [
+    { l: 'CPI', d: col(macro, 'CPI前年比') }, { l: 'コアCPI', d: col(macro, 'コアCPI前年比') },
+    { l: 'PCE', d: col(macro, 'PCE前年比') }, { l: 'コアPCE', d: col(macro, 'コアPCE前年比') }
+  ]);
+  chart('cWage', mLbl, [
+    { l: '期待インフレ率(10年)', d: col(macro, '期待インフレ率(10年)') },
+    { l: '平均時給前年比', d: col(macro, '平均時給前年比') }
+  ]);
+  chart('cNfp', mLbl, [
+    { l: 'NFP(千人)', d: col(macro, 'NFP前月差(千人)'), t: 'bar' },
+    { l: '失業率(%)', d: col(macro, '失業率'), y: 'y1' }
+  ], true);
+  chart('cGdp', mLbl, [
+    { l: '新規失業保険申請(4週平均)', d: col(macro, '新規失業保険申請(4週平均)') },
+    { l: '実質GDP成長率(%・右軸)', d: col(macro, '実質GDP成長率'), t: 'bar', y: 'y1' }
   ], true);
 
   // レポート・ニュース・状況
   document.getElementById('rMkt').textContent = rep['マーケット'] || '';
   document.getElementById('rGeo').textContent = rep['地政学'] || '';
-  document.getElementById('news').innerHTML = d.news.rows.map(r =>
-    `<li><span class="tag">${esc(r[0])}</span><a href="${esc(r[2])}">${esc(r[1])}</a> <span class="n">${esc(r[3])}</span></li>`).join('');
+  document.getElementById('news').innerHTML = news.rows.length
+    ? news.rows.map(r => `<li><span class="tag">${esc(r[0])}</span><a href="${esc(r[2])}">${esc(r[1])}</a> <span class="n">${esc(r[3])}</span></li>`).join('')
+    : '<li class="n">ニュースはありません</li>';
   document.getElementById('status').innerHTML = '<table><tr><th>項目</th><th>最新</th><th>状態</th></tr>' +
-    d.status.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="${['確定','最新発表値','参考'].indexOf(r[3]) >= 0 ? 'ok' : 'ng'}">${esc(r[3])}</td></tr>`).join('') +
+    status.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="${['確定','最新発表値','参考'].indexOf(r[3]) >= 0 ? 'ok' : 'ng'}">${esc(r[3])}</td></tr>`).join('') +
     '</table>';
 }
 </script>
