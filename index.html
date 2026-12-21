@@ -26,6 +26,9 @@
   pre{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;margin:0}
   ul{padding-left:18px;margin:0} li{font-size:13px;margin-bottom:6px} a{color:#93c5fd}
   table{width:100%;border-collapse:collapse;font-size:12px} td,th{border-bottom:1px solid #334155;padding:4px;text-align:left}
+  .memo-wrap{overflow-x:auto}
+  .memo td:nth-child(3){font-family:ui-monospace,Menlo,Consolas,monospace;color:#93c5fd}
+  .grp{font-weight:700;color:#fbbf24;white-space:nowrap}
   .ok{color:#4ade80}.ng{color:#fbbf24}
   .tag{font-size:11px;background:#334155;border-radius:4px;padding:1px 5px;margin-right:4px}
   .tm{background:#b45309;color:#fff}
@@ -65,8 +68,7 @@
   <div class="panel"><h2>NFP（前月差・千人）／失業率</h2><canvas id="cNfp"></canvas></div>
   <div class="panel"><h2>新規失業保険申請（4週平均）／実質GDP成長率</h2><canvas id="cGdp"></canvas></div>
 
-  <div class="panel"><h2>マーケットレポート</h2><pre id="rMkt"></pre></div>
-  <div class="panel"><h2>地政学リスクレポート</h2><pre id="rGeo"></pre></div>
+  <div class="panel"><h2>指標メモ（FRED）</h2><div class="memo-wrap" id="memo"></div></div>
   <div class="panel"><h2>ニュース</h2><ul id="news"></ul></div>
   <div class="panel"><h2>データ更新状況</h2><div id="status"></div></div>
 </section>
@@ -194,6 +196,22 @@ function addLatestCard(boxId, t, name, unit) {
     `<div class="card"><div class="n">${esc(name)}</div><div class="v">${fmt(v[i], 2)}${unit || ''}</div><div class="n">${esc(String(t.rows[i][0]).slice(0, 7))}</div></div>`);
 }
 
+// 指標メモ（同じ視点は最初の行だけ表示）
+function renderMemo(memo) {
+  const box = document.getElementById('memo');
+  if (!memo.rows.length) {
+    box.innerHTML = '<div class="n">Memoシートにデータがありません（setupMemoAndCleanup を実行してください）</div>';
+    return;
+  }
+  let prev = '';
+  box.innerHTML = '<table class="memo"><tr>' + memo.header.map(h => `<th>${esc(h)}</th>`).join('') + '</tr>' +
+    memo.rows.map(r => {
+      const grp = r[0] !== prev ? r[0] : '';
+      prev = r[0];
+      return `<tr><td class="grp">${esc(grp)}</td>` + r.slice(1).map(c => `<td>${esc(c)}</td>`).join('') + '</tr>';
+    }).join('') + '</table>';
+}
+
 // ---- 描画 ----
 function render(d) {
   if (!d || typeof d !== 'object') throw new Error('APIの応答が不正です');
@@ -204,6 +222,7 @@ function render(d) {
   const report = tbl(d.report);
   const news   = tbl(d.news);
   const status = tbl(d.status);
+  const memo   = tbl(d.memo);
   const events = Array.isArray(d.events) ? d.events : [];
 
   document.getElementById('upd').textContent = '最終更新：' + (d.updated || '-');
@@ -298,9 +317,10 @@ function render(d) {
     { l: '実質GDP成長率(%・右軸)', d: col(macro, '実質GDP成長率'), t: 'bar', y: 'y1' }
   ], true);
 
-  // レポート・ニュース・状況
-  document.getElementById('rMkt').textContent = rep['マーケット'] || '';
-  document.getElementById('rGeo').textContent = rep['地政学'] || '';
+  // 指標メモ
+  renderMemo(memo);
+
+  // ニュース・状況
   document.getElementById('news').innerHTML = news.rows.length
     ? news.rows.map(r => `<li><span class="tag">${esc(r[0])}</span><a href="${esc(r[2])}">${esc(r[1])}</a> <span class="n">${esc(r[3])}</span></li>`).join('')
     : '<li class="n">ニュースはありません</li>';
