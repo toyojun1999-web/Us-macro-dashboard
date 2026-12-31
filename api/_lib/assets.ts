@@ -116,11 +116,11 @@ export async function buildAssets(
   const failures: { symbol: string; error: string }[] = [];
   let curve: YieldCurve | null = null;
 
-  const tasks: Promise<void>[] = [
+  const fredTask = (seriesId: string, label: string, note?: string) =>
     (async () => {
       try {
         const params = new URLSearchParams({
-          series_id: 'NASDAQ100',
+          series_id: seriesId,
           observation_start: START,
           api_key: apiKey,
           file_type: 'json',
@@ -134,13 +134,17 @@ export async function buildAssets(
         const points = parseFredObservations(await res.json());
         if (points.length === 0) throw new Error('データが空です');
         series.push({
-          symbol: 'NASDAQ100', label: 'NASDAQ100', unit: '', source: 'FRED',
-          frequency: 'daily', points,
+          symbol: seriesId, label, unit: '', source: 'FRED',
+          frequency: 'daily', points, note,
         });
       } catch (err) {
-        failures.push({ symbol: 'NASDAQ100', error: err instanceof Error ? err.message : String(err) });
+        failures.push({ symbol: seriesId, error: err instanceof Error ? err.message : String(err) });
       }
-    })(),
+    })();
+
+  const tasks: Promise<void>[] = [
+    fredTask('NASDAQ100', 'NASDAQ100'),
+    fredTask('NIKKEI225', '日経平均株価', '日次終値（FRED経由、数日遅れる場合あり）'),
     (async () => {
       try {
         const [eur, gbp] = await Promise.all([
@@ -232,7 +236,7 @@ export async function buildAssets(
     })(),
   ];
   await Promise.all(tasks);
-  const order = ['GOLD', 'NASDAQ100', 'BTCUSD', 'EURUSD', 'GBPUSD'];
+  const order = ['GOLD', 'NASDAQ100', 'NIKKEI225', 'BTCUSD', 'EURUSD', 'GBPUSD'];
   series.sort((a, b) => order.indexOf(a.symbol) - order.indexOf(b.symbol));
   return { bundle: { series, failures }, curve };
 }
