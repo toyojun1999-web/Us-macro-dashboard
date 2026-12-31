@@ -1,9 +1,9 @@
-import { buildMarketData, buildMacroData, missingKeyResponse } from './_lib/series.js';
 import type { SeriesBundle } from './_lib/series.js';
-import { buildAssets } from './_lib/assets.js';
-import { buildNews } from './_lib/news.js';
 
-/** GET /api/status — 各取得元の最終観測日と成否（旧手入力「更新状況」の置換） */
+/**
+ * GET /api/status — 各取得元の最終観測日と成否（旧手入力「更新状況」の置換）。
+ * 重い再取得を避け、CDNキャッシュ済みの自API応答を集約する。
+ */
 export interface SourceStatus {
   group: string;
   label: string;
@@ -13,7 +13,8 @@ export interface SourceStatus {
   error: string | null;
 }
 
-function fromBundle(group: string, bundle: SeriesBundle): SourceStatus[] {
+function fromBundle(group: string, bundle: SeriesBundle | undefined): SourceStatus[] {
+  if (!bundle) return [{ group, label: group, source: '-', latestDate: null, ok: false, error: '取得失敗' }];
   const rows: SourceStatus[] = bundle.series.map((s) => ({
     group,
     label: s.label,
@@ -28,29 +29,39 @@ function fromBundle(group: string, bundle: SeriesBundle): SourceStatus[] {
   return rows;
 }
 
-export async function GET(): Promise<Response> {
-  const apiKey = process.env.FRED_API_KEY;
-  if (!apiKey) return missingKeyResponse();
-  const today = new Date().toISOString().slice(0, 10);
-  const [market, macroBundles, assets, news] = await Promise.all([
-    buildMarketData(fetch, apiKey, today),
-    buildMacroData(fetch, apiKey),
-    buildAssets(fetch, apiKey, today),
-    buildNews(fetch),
+async function fetchJson(url: string): Promise<any> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function GET(req: Request): Promise<Response> {
+  const origin = new URL(req.url).origin;
+  const [market, macro, assets, news] = await Promise.all([
+    fetchJson(`${origin}/api/market`),
+    fetchJson(`${origin}/api/macro`),
+    fetchJson(`${origin}/api/assets`),
+    fetchJson(`${origin}/api/news`),
   ]);
   const rows: SourceStatus[] = [
-    ...fromBundle('マーケット', market),
-    ...fromBundle('金利', macroBundles.rates),
-    ...fromBundle('マクロ', macroBundles.macro),
-    ...fromBundle('資産', assets.bundle),
+    ...fromBundle('マーケット', market?.data),
+    ...fromBundle('金利', macro?.data?.rates),
+    ...fromBundle('マクロ', macro?.data?.macro),
+    ...fromBundle('資産', assets?.data?.bundle ?? assets?.data),
   ];
-  const newsSources = [...new Set(news.items.map((i) => i.source))];
-  for (const src of newsSources) {
-    const latest = news.items.filter((i) => i.source === src).map((i) => i.publishedAt).sort().pop() ?? null;
+  const items: { source: string; publishedAt: string }[] = news?.data?.items ?? [];
+  for (const src of [...new Set(items.map((i) => i.source))]) {
+    const latest = items.filter((i) => i.source === src).map((i) => i.publishedAt).sort().pop() ?? null;
     rows.push({ group: 'ニュース', label: src, source: src, latestDate: latest ? latest.slice(0, 10) : null, ok: true, error: null });
   }
-  for (const f of news.failures) {
+  for (const f of news?.data?.failures ?? []) {
     rows.push({ group: 'ニュース', label: f.symbol, source: f.symbol, latestDate: null, ok: false, error: f.error });
+  }
+  if (items.length === 0) {
+    rows.push({ group: 'ニュース', label: 'ニュース全体', source: '-', latestDate: null, ok: false, error: news?.error ?? '取得失敗' });
   }
   return Response.json(
     { success: true, data: { rows }, source: 'FRED / Frankfurter / 財務省 / Coinbase / NBP / 公式RSS / GDELT', updatedAt: new Date().toISOString(), error: null },
