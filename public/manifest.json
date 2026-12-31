@@ -1,0 +1,10 @@
+{
+  "name": "Global Investment Terminal",
+  "short_name": "Investment Terminal",
+  "lang": "ja",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "start_url": "/",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
