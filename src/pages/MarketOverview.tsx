@@ -64,13 +64,6 @@ export function MarketOverview() {
           <AnalysisPanel />
           <EventsPanel />
           <StatusPanel />
-          <p className="text-sm text-slate-400">
-            旧画面の手入力項目（予定・ニュース・アラート・要約・更新状況）はすべて自動化へ移行済みです。
-            <a href="/legacy.html" className="mx-1 text-sky-400 underline">
-              既存ダッシュボード
-            </a>
-            は比較用に残しています。
-          </p>
         </>
       )}
     </div>
