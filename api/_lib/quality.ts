@@ -13,8 +13,9 @@ export interface QualityResult {
 const FRESHNESS: Record<string, [number, number]> = {
   daily: [4, 10],
   weekly: [10, 21],
-  monthly: [45, 75],
-  quarterly: [100, 160],
+  // 月次・四半期は観測日が期間開始日のため、公表ラグ込みで長めに取る
+  monthly: [65, 95],
+  quarterly: [200, 280],
 };
 
 export function classifyQuality(series: SeriesData, todayIso: string): QualityResult {
@@ -41,13 +42,13 @@ export function classifyQuality(series: SeriesData, todayIso: string): QualityRe
   return { status: 'VALID', reason: '鮮度・異常値チェック通過', ageDays };
 }
 
-/** 独立取得元との照合: 同日（±3日以内で最も近い日）の相対乖離 */
+/** 独立取得元との照合: ±7日以内で最も近い日の相対乖離（照合先の公表ラグを許容し日付を明示） */
 export function crossCheck(a: SeriesData, b: SeriesData, tolerancePct = 1): QualityResult {
   const lastA = a.points[a.points.length - 1];
   if (!lastA || b.points.length === 0) return { status: 'UNVERIFIED', reason: '照合先データなし', ageDays: null };
   let best: { date: string; value: number } | null = null;
   for (const p of b.points) {
-    if (Math.abs(Date.parse(p.date) - Date.parse(lastA.date)) <= 3 * 86400000) best = p;
+    if (Math.abs(Date.parse(p.date) - Date.parse(lastA.date)) <= 7 * 86400000) best = p;
   }
   if (!best) return { status: 'UNVERIFIED', reason: '照合可能な同日期間なし', ageDays: null };
   const diffPct = Math.abs(lastA.value - best.value) / Math.abs(best.value) * 100;
