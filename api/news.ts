@@ -8,7 +8,7 @@ export async function GET(): Promise<Response> {
     {
       success: ok,
       data: ok ? result : null,
-      source: 'FRB / 日本銀行 / BLS / EIA / GDELT',
+      source: 'FRB / 日本銀行 / BLS / EIA / BEA / GDELT',
       updatedAt: new Date().toISOString(),
       error: ok
         ? null

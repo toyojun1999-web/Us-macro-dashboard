@@ -28,6 +28,7 @@ const FEEDS = [
   { source: '日本銀行', url: 'https://www.boj.or.jp/rss/whatsnew.xml' },
   { source: 'BLS', url: 'https://www.bls.gov/feed/bls_latest.rss' },
   { source: 'EIA', url: 'https://www.eia.gov/rss/todayinenergy.xml' },
+  { source: 'BEA', url: 'https://apps.bea.gov/rss/rss.xml' },
 ];
 
 const CATEGORY_RULES: { category: string; keywords: string[] }[] = [
@@ -176,7 +177,7 @@ export async function buildNews(fetchImpl: FetchImpl): Promise<NewsResult> {
     }),
     (async () => {
       try {
-        const res = await fetchImpl(GDELT_URL, { signal: AbortSignal.timeout(6000) });
+        const res = await fetchImpl(GDELT_URL, { signal: AbortSignal.timeout(12000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         all.push(...parseGdelt(await res.json()));
       } catch (err) {

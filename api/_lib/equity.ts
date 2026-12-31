@@ -13,10 +13,16 @@ export interface EquityFacts {
 
 type FetchImpl = typeof fetch;
 let tickerCache: Record<string, { cik_str: number; ticker: string; title: string }> | null = null;
-const UA = {
-  'user-agent': 'us-macro-dashboard/0.1 (personal research; https://github.com/toyojun1999-web/Us-macro-dashboard)',
-  'accept-encoding': 'gzip, deflate',
-};
+function secHeaders(): Record<string, string> {
+  // SEC fair-access: 連絡先入りUser-Agentが推奨。SEC_CONTACT_EMAIL設定時に使う。
+  const contact = process.env.SEC_CONTACT_EMAIL;
+  return {
+    'user-agent': contact
+      ? `us-macro-dashboard/0.1 (personal research; ${contact})`
+      : 'us-macro-dashboard/0.1 (personal research; https://github.com/toyojun1999-web/Us-macro-dashboard)',
+    'accept-encoding': 'gzip, deflate',
+  };
+}
 
 const CONCEPTS: { label: string; keys: string[]; unit: string }[] = [
   { label: '売上高', keys: ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'SalesRevenueNet'], unit: 'USD' },
@@ -52,7 +58,7 @@ export async function buildEquity(
 
   if (!tickerCache) {
     const tickersRes = await fetchImpl('https://www.sec.gov/files/company_tickers.json', {
-      headers: UA,
+      headers: secHeaders(),
       signal: AbortSignal.timeout(20000),
     });
     if (!tickersRes.ok) throw new Error(`SEC ticker一覧: HTTP ${tickersRes.status}`);
@@ -68,7 +74,7 @@ export async function buildEquity(
 
   const factsRes = await fetchImpl(
     `https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`,
-    { headers: UA, signal: AbortSignal.timeout(15000) },
+    { headers: secHeaders(), signal: AbortSignal.timeout(15000) },
   );
   if (!factsRes.ok) throw new Error(`SEC companyfacts: HTTP ${factsRes.status}`);
   const facts = (await factsRes.json()) as {

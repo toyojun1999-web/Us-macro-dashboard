@@ -26,7 +26,7 @@ export const PAGES: PageDef[] = [
   {
     id: 'assets',
     label: 'Asset Analysis',
-    phase: 'Phase 3で実装済み（日経平均・TOPIXは未実装）',
+    phase: 'Phase 3で実装済み（TOPIXは未実装）',
     description: 'GOLD・為替・指数・BTCのチャートとテクニカル指標。',
     items: ['ローソク足', 'SMA / EMA / RSI / MACD / ATR', 'ボラティリティ', 'サポート・レジスタンス'],
   },
