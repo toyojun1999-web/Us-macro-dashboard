@@ -11,8 +11,21 @@
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
     "noEmit": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vitest/globals"]
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vitest/globals",
+      "node"
+    ]
   },
-  "include": ["src", "api", "tests", "vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "src",
+    "api",
+    "tests",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ]
 }
