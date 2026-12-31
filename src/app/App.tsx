@@ -4,6 +4,11 @@ import { Navigation } from '../components/layout/Navigation';
 import { MobileNavigation } from '../components/layout/MobileNavigation';
 import { MarketOverview } from '../pages/MarketOverview';
 import { MacroAnalysis } from '../pages/MacroAnalysis';
+import { NewsIntelligence } from '../pages/NewsIntelligence';
+import { AssetAnalysis } from '../pages/AssetAnalysis';
+import { QuantRisk } from '../pages/QuantRisk';
+import { EquityResearch } from '../pages/EquityResearch';
+import { Portfolio } from '../pages/Portfolio';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
 import { useUiStore } from '../stores/uiStore';
 
@@ -20,6 +25,16 @@ export function App() {
             <MarketOverview />
           ) : page === 'macro' ? (
             <MacroAnalysis />
+          ) : page === 'news' ? (
+            <NewsIntelligence />
+          ) : page === 'assets' ? (
+            <AssetAnalysis />
+          ) : page === 'quant' ? (
+            <QuantRisk />
+          ) : page === 'equity' ? (
+            <EquityResearch />
+          ) : page === 'portfolio' ? (
+            <Portfolio />
           ) : (
             <PlaceholderPage def={def} />
           )}
