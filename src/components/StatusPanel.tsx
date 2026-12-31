@@ -30,7 +30,7 @@ export function StatusPanel() {
               <thead>
                 <tr className="text-slate-500">
                   <th className="py-1 pr-2">区分</th><th className="py-1 pr-2">系列</th>
-                  <th className="py-1 pr-2">出典</th><th className="py-1 pr-2">最終観測日</th><th className="py-1">状態</th>
+                  <th className="py-1 pr-2">出典</th><th className="py-1 pr-2">最終観測日</th><th className="py-1 pr-2">品質</th><th className="py-1">判定理由</th>
                 </tr>
               </thead>
               <tbody>
@@ -40,9 +40,10 @@ export function StatusPanel() {
                     <td className="py-1 pr-2">{r.label}</td>
                     <td className="py-1 pr-2">{r.source}</td>
                     <td className="py-1 pr-2">{r.latestDate ?? '-'}</td>
-                    <td className={r.ok ? 'py-1 text-emerald-400' : 'py-1 text-rose-400'}>
-                      {r.ok ? '正常' : `失敗: ${r.error ?? ''}`}
+                    <td className={`py-1 pr-2 font-bold ${r.quality === 'VERIFIED' || r.quality === 'VALID' ? 'text-emerald-400' : r.quality === 'DELAYED' ? 'text-amber-400' : 'text-rose-400'}`}>
+                      {r.quality}
                     </td>
+                    <td className="py-1">{r.ok ? r.qualityReason : `失敗: ${r.error ?? ''}`}</td>
                   </tr>
                 ))}
               </tbody>

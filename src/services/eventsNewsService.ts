@@ -44,6 +44,8 @@ export interface SourceStatusRow {
   latestDate: string | null;
   ok: boolean;
   error: string | null;
+  quality: string;
+  qualityReason: string;
 }
 export interface StatusData { rows: SourceStatusRow[] }
 export function fetchStatus(signal?: AbortSignal) {
