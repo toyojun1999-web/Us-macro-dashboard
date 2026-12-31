@@ -93,6 +93,7 @@ export function AssetAnalysis() {
           <LineChart title="NASDAQ100" series={chart('NASDAQ100')} />
           <LineChart title="日経平均株価（FRED日次終値）" series={chart('NIKKEI225')} />
           <LineChart title="BTC/USD（Coinbase日足）" series={chart('BTCUSD')} />
+          <LineChart title="WTI／Brent原油（EIAスポット）" series={[...chart('WTI'), ...chart('BRENT')]} />
           <LineChart
             title="EUR/USD・GBP/USD（ECB参照レート）"
             series={[...chart('EURUSD'), ...chart('GBPUSD')]}
@@ -132,7 +133,7 @@ export function AssetAnalysis() {
             </section>
           )}
           <p className="text-sm text-slate-400">
-            TOPIXは無料取得元の利用条件を検証できていないため未実装です。日経平均はFREDの日次終値で、数日遅れる場合があります。GOLDはポーランド中央銀行の金価格をドル換算した参考値で、現物スポット価格ではありません。
+            TOPIXはJ-Quants無料プランでは取得できない（指数日足は有料プラン以上）ため未実装です。日経平均はFREDの日次終値で、数日遅れる場合があります。GOLDはポーランド中央銀行の金価格をドル換算した参考値で、現物スポット価格ではありません。
           </p>
         </>
       )}

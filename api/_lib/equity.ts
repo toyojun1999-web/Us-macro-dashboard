@@ -106,3 +106,41 @@ export async function buildEquity(
   if (metrics.length === 0) throw new Error('財務データが見つかりませんでした');
   return { ticker, name: facts.entityName ?? found.title, cik, metrics };
 }
+
+export interface PricePoint { date: string; close: number; adjClose: number | null }
+
+/** Tiingo日足（無料トークン）。キー未設定・失敗時は例外（架空価格で補完しない） */
+export async function fetchTiingoPrices(fetchImpl: FetchImpl, ticker: string): Promise<PricePoint[]> {
+  const token = process.env.TIINGO_API_TOKEN;
+  if (!token) throw new Error('TIINGO_API_TOKEN未設定');
+  const start = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+  const res = await fetchImpl(
+    `https://api.tiingo.com/tiingo/daily/${encodeURIComponent(ticker)}/prices?startDate=${start}`,
+    { headers: { Authorization: `Token ${token}` }, signal: AbortSignal.timeout(15000) },
+  );
+  if (!res.ok) throw new Error(`Tiingo: HTTP ${res.status}`);
+  const json = (await res.json()) as { date: string; close: number; adjClose?: number }[];
+  if (!Array.isArray(json) || json.length === 0) throw new Error('Tiingo: データが空です');
+  return json.map((r) => ({
+    date: r.date.slice(0, 10),
+    close: r.close,
+    adjClose: typeof r.adjClose === 'number' ? r.adjClose : null,
+  }));
+}
+
+/** J-Quants日本株日足（無料プランは直近12週を除く2年分）。コードは4桁または5桁 */
+export async function fetchJquantsPrices(fetchImpl: FetchImpl, code: string): Promise<PricePoint[]> {
+  const key = process.env.JQUANTS_API_KEY;
+  if (!key) throw new Error('JQUANTS_API_KEY未設定');
+  const res = await fetchImpl(
+    `https://api.jquants.com/v2/equities/bars/daily?code=${encodeURIComponent(code)}`,
+    { headers: { 'x-api-key': key }, signal: AbortSignal.timeout(15000) },
+  );
+  if (!res.ok) throw new Error(`J-Quants: HTTP ${res.status}`);
+  const json = (await res.json()) as { data?: { Date: string; C: number; AdjC?: number }[] };
+  const rows = json.data ?? [];
+  if (rows.length === 0) throw new Error('J-Quants: データが空です');
+  return rows
+    .filter((r) => typeof r.C === 'number')
+    .map((r) => ({ date: r.Date, close: r.C, adjClose: typeof r.AdjC === 'number' ? r.AdjC : null }));
+}
