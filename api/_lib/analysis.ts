@@ -4,7 +4,7 @@
  * 確率は表示しない（過去データで検証したモデルがないため）。
  * シナリオには成立条件と反証条件を付ける。
  */
-import type { SeriesBundle, SeriesData } from './series';
+import type { SeriesBundle, SeriesData } from './series.js';
 
 export interface AnalysisResult {
   regime: string;

@@ -1,5 +1,5 @@
-import { buildAssets } from './_lib/assets';
-import { missingKeyResponse } from './_lib/series';
+import { buildAssets } from './_lib/assets.js';
+import { missingKeyResponse } from './_lib/series.js';
 
 /** GET /api/assets — GOLD参考換算・NASDAQ100・BTC・EURUSD/GBPUSD・日本イールドカーブ */
 export async function GET(): Promise<Response> {

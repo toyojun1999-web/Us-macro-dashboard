@@ -1,5 +1,5 @@
-import { buildAnalysis } from './_lib/analysis';
-import { buildMacroData, buildMarketData, missingKeyResponse } from './_lib/series';
+import { buildAnalysis } from './_lib/analysis.js';
+import { buildMacroData, buildMarketData, missingKeyResponse } from './_lib/series.js';
 
 /** GET /api/analysis — ルールベース分析（FACT/INFERENCE/UNKNOWN、確率なし） */
 export async function GET(): Promise<Response> {

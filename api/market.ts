@@ -1,4 +1,4 @@
-import { buildMarketData, envelopeResponse, missingKeyResponse } from './_lib/series';
+import { buildMarketData, envelopeResponse, missingKeyResponse } from './_lib/series.js';
 
 /** GET /api/market — ドル円・ドル広範指数・S&P500・VIX・HYスプレッド・日米金利差 */
 export async function GET(): Promise<Response> {

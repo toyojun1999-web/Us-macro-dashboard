@@ -1,4 +1,4 @@
-import { buildNews } from './_lib/news';
+import { buildNews } from './_lib/news.js';
 
 /** GET /api/news — 公式RSS＋GDELTの見出し一覧（本文転載なし） */
 export async function GET(): Promise<Response> {

@@ -15,7 +15,7 @@ import {
   type Point,
   type SeriesBundle,
   type SeriesData,
-} from './series';
+} from './series.js';
 
 type FetchImpl = typeof fetch;
 const START = '2024-01-01';
@@ -128,7 +128,7 @@ export async function buildAssets(
           `https://api.stlouisfed.org/fred/series/observations?${params.toString()}`,
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const { parseFredObservations } = await import('./series');
+        const { parseFredObservations } = await import('./series.js');
         const points = parseFredObservations(await res.json());
         if (points.length === 0) throw new Error('データが空です');
         series.push({

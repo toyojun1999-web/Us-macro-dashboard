@@ -1,4 +1,4 @@
-import { buildMacroData, missingKeyResponse } from './_lib/series';
+import { buildMacroData, missingKeyResponse } from './_lib/series.js';
 
 /** GET /api/macro — 米金利（日次）とマクロ指標（月次・四半期・週次） */
 export async function GET(): Promise<Response> {

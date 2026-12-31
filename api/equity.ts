@@ -1,4 +1,4 @@
-import { buildEquity } from './_lib/equity';
+import { buildEquity } from './_lib/equity.js';
 
 /** GET /api/equity?ticker=NVDA — SEC EDGAR財務（株価は含まない） */
 export async function GET(request: Request): Promise<Response> {

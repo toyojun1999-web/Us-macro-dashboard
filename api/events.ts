@@ -1,5 +1,5 @@
-import { buildEvents } from './_lib/events';
-import { missingKeyResponse } from './_lib/series';
+import { buildEvents } from './_lib/events.js';
+import { missingKeyResponse } from './_lib/series.js';
 
 /** GET /api/events — 今後14日間の主要イベント（FRED発表日＋FOMC/日銀公式日程） */
 export async function GET(): Promise<Response> {
