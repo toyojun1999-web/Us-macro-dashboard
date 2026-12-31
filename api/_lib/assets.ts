@@ -177,12 +177,24 @@ export async function buildAssets(
     })(),
     (async () => {
       try {
-        const [goldRes, pln] = await Promise.all([
-          fetchImpl(`https://api.nbp.pl/api/cenyzlota/${START}/${today}/?format=json`),
+        // NBP APIは1回93日まで。期間を分割して取得する
+        const chunks: [string, string][] = [];
+        for (let d = START; d <= today; d = shiftDays(d, 93)) {
+          chunks.push([d, shiftDays(d, 92) > today ? today : shiftDays(d, 92)]);
+        }
+        const [goldChunks, pln] = await Promise.all([
+          Promise.all(
+            chunks.map(async ([from, to]) => {
+              const res = await fetchImpl(
+                `https://api.nbp.pl/api/cenyzlota/${from}/${to}/?format=json`,
+              );
+              if (!res.ok) throw new Error(`NBP: HTTP ${res.status}`);
+              return parseNbpGold(await res.json());
+            }),
+          ),
           fetchFrankfurter(fetchImpl, 'PLN', today),
         ]);
-        if (!goldRes.ok) throw new Error(`NBP: HTTP ${goldRes.status}`);
-        const points = convertGold(parseNbpGold(await goldRes.json()), pln);
+        const points = convertGold(goldChunks.flat(), pln);
         if (points.length === 0) throw new Error('データが空です');
         series.push({
           symbol: 'GOLD', label: 'GOLD（参考換算）', unit: 'USD/oz',

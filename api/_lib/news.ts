@@ -163,6 +163,7 @@ export async function buildNews(fetchImpl: FetchImpl): Promise<NewsResult> {
       try {
         const res = await fetchImpl(feed.url, {
           headers: { 'user-agent': 'us-macro-dashboard (personal use)' },
+          signal: AbortSignal.timeout(10000),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         all.push(...parseRss(await res.text(), feed.source));
@@ -175,7 +176,7 @@ export async function buildNews(fetchImpl: FetchImpl): Promise<NewsResult> {
     }),
     (async () => {
       try {
-        const res = await fetchImpl(GDELT_URL);
+        const res = await fetchImpl(GDELT_URL, { signal: AbortSignal.timeout(10000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         all.push(...parseGdelt(await res.json()));
       } catch (err) {
