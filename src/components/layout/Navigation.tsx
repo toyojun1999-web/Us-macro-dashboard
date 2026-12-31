@@ -19,12 +19,6 @@ export function Navigation() {
           {p.label}
         </button>
       ))}
-      <a
-        href="/legacy.html"
-        className="mt-3 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
-      >
-        既存ダッシュボード（移行前）
-      </a>
     </nav>
   );
 }
