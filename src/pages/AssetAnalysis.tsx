@@ -93,7 +93,7 @@ export function AssetAnalysis() {
           <LineChart title="NASDAQ100" series={chart('NASDAQ100')} />
           <LineChart title="日経平均株価（FRED日次終値）" series={chart('NIKKEI225')} />
           <LineChart title="BTC/USD（Coinbase日足）" series={chart('BTCUSD')} />
-          <LineChart title="WTI／Brent原油（EIAスポット）" series={[...chart('WTI'), ...chart('BRENT')]} />
+          <LineChart title="WTI／Brent原油（EIAスポット）" series={[...chart('DCOILWTICO'), ...chart('DCOILBRENTEU')]} />
           <LineChart
             title="EUR/USD・GBP/USD（ECB参照レート）"
             series={[...chart('EURUSD'), ...chart('GBPUSD')]}
