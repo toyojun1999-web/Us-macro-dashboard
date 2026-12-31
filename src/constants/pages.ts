@@ -12,14 +12,14 @@ export const PAGES: PageDef[] = [
   {
     id: 'overview',
     label: 'Market Overview',
-    phase: 'Phase 2〜3で移行・拡張',
+    phase: 'Phase 2で移行済み（GOLD/日本株/BTCはPhase 3）',
     description: '主要市場の一覧。既存ダッシュボードのカード・グラフはここへ移行します。',
     items: ['米10年債・2年債・実質金利', 'DXY / USDJPY / EURUSD', 'GOLD', 'S&P500 / NASDAQ100', '日経平均 / TOPIX', 'BTC'],
   },
   {
     id: 'macro',
     label: 'Macro & Rates',
-    phase: 'Phase 2で移行',
+    phase: 'Phase 2で移行済み',
     description: '金利・インフレ・雇用・景気。既存のCPI/PCE/NFP/失業率/GDP表示をここへ移行します。',
     items: ['FF金利・イールドカーブ', 'CPI / コアCPI', 'PCE / コアPCE', 'NFP / 失業率', 'GDP'],
   },
