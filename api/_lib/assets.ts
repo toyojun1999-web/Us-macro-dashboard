@@ -234,9 +234,41 @@ export async function buildAssets(
         failures.push({ symbol: 'JGB_CURVE', error: err instanceof Error ? err.message : String(err) });
       }
     })(),
+    (async () => {
+      // EIA公式API（無料キー）: WTI/Brentスポット価格。キー未設定時は欠損として明示
+      const eiaKey = process.env.EIA_API_KEY;
+      if (!eiaKey) {
+        failures.push({ symbol: 'WTI/BRENT', error: 'EIA_API_KEY未設定' });
+        return;
+      }
+      try {
+        for (const [symbol, label, facet] of [['WTI', 'WTI原油', 'RWTC'], ['BRENT', 'Brent原油', 'RBRTE']] as const) {
+          const params = new URLSearchParams({
+            api_key: eiaKey, frequency: 'daily', 'data[0]': 'value',
+            'facets[series][]': facet, 'sort[0][column]': 'period', 'sort[0][direction]': 'asc',
+            start: START, length: '5000',
+          });
+          const res = await fetchImpl(`https://api.eia.gov/v2/petroleum/pri/spt/data/?${params.toString()}`, {
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!res.ok) throw new Error(`EIA ${symbol}: HTTP ${res.status}`);
+          const json = (await res.json()) as { response?: { data?: { period: string; value: number | string }[] } };
+          const points = (json.response?.data ?? [])
+            .map((r) => ({ date: r.period, value: Number(r.value) }))
+            .filter((pt) => pt.date && Number.isFinite(pt.value));
+          if (points.length === 0) throw new Error(`EIA ${symbol}: データが空です`);
+          series.push({
+            symbol, label, unit: 'USD/bbl', source: 'EIA Open Data',
+            frequency: 'daily', points, note: 'スポット価格（日次、公表ラグあり）',
+          });
+        }
+      } catch (err) {
+        failures.push({ symbol: 'WTI/BRENT', error: err instanceof Error ? err.message : String(err) });
+      }
+    })(),
   ];
   await Promise.all(tasks);
-  const order = ['GOLD', 'NASDAQ100', 'NIKKEI225', 'BTCUSD', 'EURUSD', 'GBPUSD'];
+  const order = ['GOLD', 'NASDAQ100', 'NIKKEI225', 'BTCUSD', 'EURUSD', 'GBPUSD', 'WTI', 'BRENT'];
   series.sort((a, b) => order.indexOf(a.symbol) - order.indexOf(b.symbol));
   return { bundle: { series, failures }, curve };
 }
