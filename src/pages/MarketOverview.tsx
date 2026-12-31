@@ -8,7 +8,7 @@ import { FailuresNote } from '../components/common/FailuresNote';
 import { Loading } from '../components/common/Loading';
 import { SourceLabel } from '../components/common/SourceLabel';
 
-const CARD_ORDER = ['USDJPY', 'DTWEXBGS', 'SP500', 'VIXCLS', 'BAMLH0A0HYM2', 'JPUS10Y_SPREAD'];
+const CARD_ORDER = ['USDJPY', 'DTWEXBGS', 'SP500', 'VIXCLS', 'BAMLH0A0HYM2', 'JGB10Y', 'JPUS10Y_SPREAD'];
 
 export function MarketOverview() {
   const market = useQuery({

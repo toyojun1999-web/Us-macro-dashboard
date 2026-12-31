@@ -7,6 +7,8 @@ import {
   calcYoY,
   parseFrankfurterRange,
   parseFredObservations,
+  parseMofJgbCsv,
+  warekiToIso,
   valueOnOrBefore,
 } from '../api/_lib/series';
 
@@ -95,6 +97,10 @@ describe('calcRollingAvg / valueOnOrBefore / calcSpread', () => {
 describe('buildMarketData', () => {
   it('一部系列が失敗しても残りを返し、失敗を明示する', async () => {
     const fetchImpl = vi.fn(async (url: string) => {
+      if (url.includes('mof.go.jp')) {
+        const csv = '国債金利情報,,,,,,,,,,,,,,,(単位 : %)\n基準日,1年,2年,3年,4年,5年,6年,7年,8年,9年,10年,15年,20年,25年,30年,40年\nR8.12.25,1.779,1.892,1.947,2.072,2.164,2.24,2.349,2.483,2.622,2.765,3.347,3.695,4.002,4.032,4.079\n';
+        return new Response(csv, { status: 200 });
+      }
       if (url.includes('frankfurter')) {
         return new Response(JSON.stringify({ rates: { '2026-12-30': { JPY: 162.53 } } }), {
           status: 200,
@@ -114,5 +120,27 @@ describe('buildMarketData', () => {
     expect(bundle.series.map((s) => s.symbol)).toContain('USDJPY');
     expect(bundle.series.map((s) => s.symbol)).toContain('JPUS10Y_SPREAD');
     expect(bundle.failures).toEqual([{ symbol: 'VIXCLS', error: 'FRED VIXCLS: HTTP 500' }]);
+  });
+});
+
+describe('財務省CSV解析', () => {
+  it('和暦を西暦に変換する', () => {
+    expect(warekiToIso('R8.12.25')).toBe('2026-12-25');
+    expect(warekiToIso('H31.4.30')).toBe('2019-04-30');
+    expect(warekiToIso('基準日')).toBeNull();
+  });
+
+  it('10年列を取り出し、欠損を除外する', () => {
+    const csv = [
+      '国債金利情報 (令和8年12月),,,,,,,,,,,,,,,(単位 : %)',
+      '基準日,1年,2年,3年,4年,5年,6年,7年,8年,9年,10年,15年,20年,25年,30年,40年',
+      'R8.12.24,1.774,1.892,1.946,2.076,2.169,2.244,2.352,2.488,2.629,2.774,3.354,3.69,4.001,4.023,4.07',
+      'R8.12.25,1.779,1.892,1.947,2.072,2.164,2.24,2.349,2.483,2.622,-,3.347,3.695,4.002,4.032,4.079',
+    ].join('\n');
+    expect(parseMofJgbCsv(csv, 10)).toEqual([{ date: '2026-12-24', value: 2.774 }]);
+    expect(parseMofJgbCsv(csv, 2)).toEqual([
+      { date: '2026-12-24', value: 1.892 },
+      { date: '2026-12-25', value: 1.892 },
+    ]);
   });
 });

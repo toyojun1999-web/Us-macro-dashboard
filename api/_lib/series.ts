@@ -119,9 +119,8 @@ export function valueOnOrBefore(points: Point[], targetDate: string): Point | nu
 }
 
 /**
- * 日米金利差: 米国10年（日次）− 日本10年（月次、直近月を繰り越し）。
- * 旧Apps Scriptは同日付同士で引いていたため月1回しか入らなかった。
- * ここでは繰り越しを明示したうえで日次系列にする。
+ * 日米金利差: 米国10年（日次）− 日本10年（日次）。
+ * 日米で休日が異なるため、日本側は対象日以前の直近値を対応させる。
  */
 export function calcSpread(usDaily: Point[], jpMonthly: Point[]): Point[] {
   const out: Point[] = [];
@@ -130,6 +129,74 @@ export function calcSpread(usDaily: Point[], jpMonthly: Point[]): Point[] {
     if (jp) out.push({ date: p.date, value: p.value - jp.value });
   }
   return out;
+}
+
+
+/** 和暦表記（R8.12.25 等）を yyyy-MM-dd に変換する。解釈できない場合は null。 */
+export function warekiToIso(s: string): string | null {
+  const m = s.trim().match(/^([SHR])(\d+)\.(\d+)\.(\d+)$/);
+  if (!m) return null;
+  const eraBase = m[1] === 'R' ? 2018 : m[1] === 'H' ? 1988 : 1925;
+  const year = eraBase + Number(m[2]);
+  return `${year}-${m[3]!.padStart(2, '0')}-${m[4]!.padStart(2, '0')}`;
+}
+
+/**
+ * 財務省「国債金利情報」CSVを解析する。
+ * 列: 基準日,1年,2年,...,10年,15年,20年,25年,30年,40年（単位%）。
+ * tenorYears で年限を指定する。欠損 '-' は除外。
+ */
+export function parseMofJgbCsv(text: string, tenorYears: number): Point[] {
+  const tenors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 40];
+  const col = tenors.indexOf(tenorYears) + 1;
+  if (col === 0) return [];
+  const points: Point[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const cells = line.split(',');
+    const date = cells[0] ? warekiToIso(cells[0]) : null;
+    if (!date) continue;
+    const raw = (cells[col] ?? '').trim();
+    if (raw === '' || raw === '-') continue;
+    const value = Number(raw);
+    if (!Number.isNaN(value)) points.push({ date, value });
+  }
+  return points.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+const MOF_CURRENT_URL = 'https://www.mof.go.jp/jgbs/reference/interest_rate/jgbcm.csv';
+const MOF_ALL_URL = 'https://www.mof.go.jp/jgbs/reference/interest_rate/data/jgbcm_all.csv';
+
+async function fetchMofCsv(fetchImpl: FetchImpl, url: string): Promise<string> {
+  const res = await fetchImpl(url);
+  if (!res.ok) throw new Error(`財務省CSV: HTTP ${res.status}`);
+  const buf = await res.arrayBuffer();
+  try {
+    return new TextDecoder('shift_jis').decode(buf);
+  } catch {
+    return new TextDecoder('utf-8').decode(buf);
+  }
+}
+
+/**
+ * 日本国債利回り（日次）。過去分CSV＋当月分CSVを統合する。
+ * 公表は翌営業日朝のため、最新観測日は前営業日になる。
+ */
+export async function fetchJgbDaily(
+  fetchImpl: FetchImpl,
+  tenorYears: number,
+  startDate: string,
+): Promise<Point[]> {
+  const [allText, currentText] = await Promise.all([
+    fetchMofCsv(fetchImpl, MOF_ALL_URL),
+    fetchMofCsv(fetchImpl, MOF_CURRENT_URL),
+  ]);
+  const byDate = new Map<string, number>();
+  for (const p of [...parseMofJgbCsv(allText, tenorYears), ...parseMofJgbCsv(currentText, tenorYears)]) {
+    if (p.date >= startDate) byDate.set(p.date, p.value);
+  }
+  return Array.from(byDate.entries())
+    .map(([date, value]) => ({ date, value }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 async function fetchFred(
@@ -217,21 +284,53 @@ export async function buildMarketData(
     { symbol: 'VIXCLS', label: 'VIX', unit: '', frequency: 'daily', startDate: DAILY_START },
     { symbol: 'BAMLH0A0HYM2', label: 'HYスプレッド', unit: '%', frequency: 'daily', startDate: DAILY_START },
     { symbol: 'DGS10', label: '米10年債', unit: '%', frequency: 'daily', startDate: DAILY_START },
-    { symbol: 'IRLTLT01JPM156N', label: '日本10年債', unit: '%', frequency: 'monthly', startDate: DAILY_START, note: 'OECD月次' },
   ]);
 
-  // 日米金利差（日本10年は月次を繰り越し、注記で明示）
-  const us10 = bundle.series.find((s) => s.symbol === 'DGS10');
-  const jp10 = bundle.series.find((s) => s.symbol === 'IRLTLT01JPM156N');
-  if (us10 && jp10) {
+  // 日本国債（財務省・日次）と日米金利差
+  // 旧Apps Scriptは月次系列（IRLTLT01JPM156N）を使っていたため金利差が月1回しか
+  // 入らなかった。財務省「国債金利情報」CSVの日次値に置換する。
+  try {
+    const [jp10Points, jp2Points] = await Promise.all([
+      fetchJgbDaily(fetchImpl, 10, DAILY_START),
+      fetchJgbDaily(fetchImpl, 2, DAILY_START),
+    ]);
+    if (jp10Points.length === 0) throw new Error('データが空です');
     bundle.series.push({
-      symbol: 'JPUS10Y_SPREAD',
-      label: '日米金利差(10年)',
+      symbol: 'JGB10Y',
+      label: '日本10年債',
       unit: '%',
-      source: 'FRED（DGS10 − IRLTLT01JPM156N）',
+      source: '財務省 国債金利情報',
       frequency: 'daily',
-      points: calcSpread(us10.points, jp10.points),
-      note: '日本10年は月次値の繰り越し',
+      points: jp10Points,
+      note: '翌営業日公表',
+    });
+    if (jp2Points.length > 0) {
+      bundle.series.push({
+        symbol: 'JGB2Y',
+        label: '日本2年債',
+        unit: '%',
+        source: '財務省 国債金利情報',
+        frequency: 'daily',
+        points: jp2Points,
+        note: '翌営業日公表',
+      });
+    }
+    const us10 = bundle.series.find((s) => s.symbol === 'DGS10');
+    if (us10) {
+      bundle.series.push({
+        symbol: 'JPUS10Y_SPREAD',
+        label: '日米金利差(10年)',
+        unit: '%',
+        source: 'FRED DGS10 − 財務省 日本10年債',
+        frequency: 'daily',
+        points: calcSpread(us10.points, jp10Points),
+        note: '両系列とも日次（日米の休日差は直近値で対応）',
+      });
+    }
+  } catch (err) {
+    bundle.failures.push({
+      symbol: 'JGB10Y',
+      error: err instanceof Error ? err.message : String(err),
     });
   }
 
