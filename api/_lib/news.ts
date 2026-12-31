@@ -26,8 +26,10 @@ type FetchImpl = typeof fetch;
 const FEEDS = [
   { source: 'FRB', url: 'https://www.federalreserve.gov/feeds/press_all.xml' },
   { source: '日本銀行', url: 'https://www.boj.or.jp/rss/whatsnew.xml' },
-  { source: 'BLS', url: 'https://www.bls.gov/feed/bls_latest.rss' },
-  { source: 'EIA', url: 'https://www.eia.gov/rss/todayinenergy.xml' },
+  // BLS/EIAのRSSはVercel等のIPから403のため、取得可能な公式RSSへ置換（2026-12-31検証）。
+  // BLS指標自体はFRED経由で表示済み。エネルギー動向はGDELTのoil検索で補う。
+  { source: 'SEC', url: 'https://www.sec.gov/news/pressreleases.rss' },
+  { source: 'Census', url: 'https://www.census.gov/economic-indicators/indicator-rss.xml' },
   { source: 'BEA', url: 'https://apps.bea.gov/rss/rss.xml' },
 ];
 
