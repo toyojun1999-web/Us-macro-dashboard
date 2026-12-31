@@ -167,7 +167,7 @@ const MOF_CURRENT_URL = 'https://www.mof.go.jp/jgbs/reference/interest_rate/jgbc
 const MOF_ALL_URL = 'https://www.mof.go.jp/jgbs/reference/interest_rate/data/jgbcm_all.csv';
 
 async function fetchMofCsv(fetchImpl: FetchImpl, url: string): Promise<string> {
-  const res = await fetchImpl(url);
+  const res = await fetchImpl(url, { signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error(`財務省CSV: HTTP ${res.status}`);
   const buf = await res.arrayBuffer();
   try {
@@ -213,7 +213,9 @@ async function fetchFred(
     file_type: 'json',
   });
   if (units) params.set('units', units);
-  const res = await fetchImpl(`${FRED_BASE}?${params.toString()}`);
+  const res = await fetchImpl(`${FRED_BASE}?${params.toString()}`, {
+    signal: AbortSignal.timeout(10000),
+  });
   if (!res.ok) throw new Error(`FRED ${seriesId}: HTTP ${res.status}`);
   return parseFredObservations(await res.json());
 }
@@ -337,7 +339,7 @@ export async function buildMarketData(
   // ドル円（Frankfurter / ECB参照レート、日次）
   try {
     const url = `https://api.frankfurter.dev/v1/${DAILY_START}..${today}?base=USD&symbols=JPY`;
-    const res = await fetchImpl(url);
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(10000) });
     if (!res.ok) throw new Error(`Frankfurter: HTTP ${res.status}`);
     const points = parseFrankfurterRange(await res.json(), 'JPY');
     if (points.length === 0) throw new Error('データが空です');

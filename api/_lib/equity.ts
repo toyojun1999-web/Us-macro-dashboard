@@ -12,7 +12,10 @@ export interface EquityFacts {
 }
 
 type FetchImpl = typeof fetch;
-const UA = { 'user-agent': 'us-macro-dashboard personal research' };
+const UA = {
+  'user-agent': 'us-macro-dashboard/0.1 (personal research; https://github.com/toyojun1999-web/Us-macro-dashboard)',
+  'accept-encoding': 'gzip, deflate',
+};
 
 const CONCEPTS: { label: string; keys: string[]; unit: string }[] = [
   { label: '売上高', keys: ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'SalesRevenueNet'], unit: 'USD' },
@@ -48,6 +51,7 @@ export async function buildEquity(
 
   const tickersRes = await fetchImpl('https://www.sec.gov/files/company_tickers.json', {
     headers: UA,
+    signal: AbortSignal.timeout(10000),
   });
   if (!tickersRes.ok) throw new Error(`SEC ticker一覧: HTTP ${tickersRes.status}`);
   const tickers = (await tickersRes.json()) as Record<
@@ -60,7 +64,7 @@ export async function buildEquity(
 
   const factsRes = await fetchImpl(
     `https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`,
-    { headers: UA },
+    { headers: UA, signal: AbortSignal.timeout(15000) },
   );
   if (!factsRes.ok) throw new Error(`SEC companyfacts: HTTP ${factsRes.status}`);
   const facts = (await factsRes.json()) as {

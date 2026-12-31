@@ -101,6 +101,7 @@ async function fetchFrankfurter(
 ): Promise<Point[]> {
   const res = await fetchImpl(
     `https://api.frankfurter.dev/v1/${START}..${today}?base=USD&symbols=${symbol}`,
+    { signal: AbortSignal.timeout(10000) },
   );
   if (!res.ok) throw new Error(`Frankfurter ${symbol}: HTTP ${res.status}`);
   return parseFrankfurterRange(await res.json(), symbol);
@@ -126,6 +127,7 @@ export async function buildAssets(
         });
         const res = await fetchImpl(
           `https://api.stlouisfed.org/fred/series/observations?${params.toString()}`,
+          { signal: AbortSignal.timeout(10000) },
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const { parseFredObservations } = await import('./series.js');
@@ -163,6 +165,7 @@ export async function buildAssets(
         const start = new Date(Date.now() - 299 * 86400000).toISOString();
         const res = await fetchImpl(
           `https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start=${start}`,
+          { signal: AbortSignal.timeout(10000) },
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const points = parseCoinbaseCandles(await res.json());
@@ -187,6 +190,7 @@ export async function buildAssets(
             chunks.map(async ([from, to]) => {
               const res = await fetchImpl(
                 `https://api.nbp.pl/api/cenyzlota/${from}/${to}/?format=json`,
+                { signal: AbortSignal.timeout(10000) },
               );
               if (!res.ok) throw new Error(`NBP: HTTP ${res.status}`);
               return parseNbpGold(await res.json());
@@ -210,6 +214,7 @@ export async function buildAssets(
       try {
         const res = await fetchImpl(
           'https://www.mof.go.jp/jgbs/reference/interest_rate/data/jgbcm_all.csv',
+          { signal: AbortSignal.timeout(15000) },
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buf = await res.arrayBuffer();

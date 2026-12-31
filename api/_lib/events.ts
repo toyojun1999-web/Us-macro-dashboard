@@ -133,6 +133,7 @@ export async function buildEvents(
         });
         const res = await fetchImpl(
           `https://api.stlouisfed.org/fred/release/dates?${params.toString()}`,
+          { signal: AbortSignal.timeout(10000) },
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         for (const date of parseFredReleaseDates(await res.json())) {
