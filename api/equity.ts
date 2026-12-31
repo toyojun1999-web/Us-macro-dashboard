@@ -24,7 +24,7 @@ export async function GET(request: Request): Promise<Response> {
         updatedAt: new Date().toISOString(),
         error: err instanceof Error ? err.message : String(err),
       },
-      { status: 502 },
+      { status: 200 }, // エラー内容をUIに表示するため本文を返す
     );
   }
 }

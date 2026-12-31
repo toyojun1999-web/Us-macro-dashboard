@@ -12,6 +12,7 @@ export interface EquityFacts {
 }
 
 type FetchImpl = typeof fetch;
+let tickerCache: Record<string, { cik_str: number; ticker: string; title: string }> | null = null;
 const UA = {
   'user-agent': 'us-macro-dashboard/0.1 (personal research; https://github.com/toyojun1999-web/Us-macro-dashboard)',
   'accept-encoding': 'gzip, deflate',
@@ -49,15 +50,18 @@ export async function buildEquity(
   const ticker = tickerRaw.toUpperCase().replace(/[^A-Z0-9.-]/g, '');
   if (!ticker) throw new Error('ティッカーが不正です');
 
-  const tickersRes = await fetchImpl('https://www.sec.gov/files/company_tickers.json', {
-    headers: UA,
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!tickersRes.ok) throw new Error(`SEC ticker一覧: HTTP ${tickersRes.status}`);
-  const tickers = (await tickersRes.json()) as Record<
-    string,
-    { cik_str: number; ticker: string; title: string }
-  >;
+  if (!tickerCache) {
+    const tickersRes = await fetchImpl('https://www.sec.gov/files/company_tickers.json', {
+      headers: UA,
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!tickersRes.ok) throw new Error(`SEC ticker一覧: HTTP ${tickersRes.status}`);
+    tickerCache = (await tickersRes.json()) as Record<
+      string,
+      { cik_str: number; ticker: string; title: string }
+    >;
+  }
+  const tickers = tickerCache;
   const found = Object.values(tickers).find((t) => t.ticker.toUpperCase() === ticker);
   if (!found) throw new Error(`ティッカー ${ticker} がSEC一覧に見つかりません`);
   const cik = String(found.cik_str).padStart(10, '0');
