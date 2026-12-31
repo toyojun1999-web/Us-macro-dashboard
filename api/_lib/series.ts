@@ -286,6 +286,7 @@ export async function buildMarketData(
     { symbol: 'VIXCLS', label: 'VIX', unit: '', frequency: 'daily', startDate: DAILY_START },
     { symbol: 'BAMLH0A0HYM2', label: 'HYスプレッド', unit: '%', frequency: 'daily', startDate: DAILY_START },
     { symbol: 'DGS10', label: '米10年債', unit: '%', frequency: 'daily', startDate: DAILY_START },
+    { symbol: 'DEXJPUS', label: 'ドル円（FRED照合用）', unit: '円', frequency: 'daily', startDate: DAILY_START, note: 'Frankfurter ECB参照レートとの照合用（H.10日次）' },
   ]);
 
   // 日本国債（財務省・日次）と日米金利差
@@ -370,6 +371,7 @@ export async function buildMacroData(
     { symbol: 'DGS3MO', label: '米3ヶ月債', unit: '%', frequency: 'daily', startDate: DAILY_START },
     { symbol: 'DGS2', label: '米2年債', unit: '%', frequency: 'daily', startDate: DAILY_START },
     { symbol: 'DGS10', label: '米10年債', unit: '%', frequency: 'daily', startDate: DAILY_START },
+    { symbol: 'DEXJPUS', label: 'ドル円（FRED照合用）', unit: '円', frequency: 'daily', startDate: DAILY_START, note: 'Frankfurter ECB参照レートとの照合用（H.10日次）' },
     { symbol: 'DFF', label: 'FF実効金利', unit: '%', frequency: 'daily', startDate: DAILY_START },
     { symbol: 'T10Y3M', label: '長短金利差(10年-3M)', unit: '%', frequency: 'daily', startDate: DAILY_START },
     { symbol: 'DFII10', label: '実質金利(10年)', unit: '%', frequency: 'daily', startDate: DAILY_START },
