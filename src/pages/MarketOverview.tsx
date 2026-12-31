@@ -9,6 +9,7 @@ import { Loading } from '../components/common/Loading';
 import { SourceLabel } from '../components/common/SourceLabel';
 import { EventsPanel } from '../components/EventsPanel';
 import { AnalysisPanel } from '../components/AnalysisPanel';
+import { StatusPanel } from '../components/StatusPanel';
 
 const CARD_ORDER = ['USDJPY', 'DTWEXBGS', 'SP500', 'VIXCLS', 'BAMLH0A0HYM2', 'JGB10Y', 'JPUS10Y_SPREAD'];
 
@@ -62,12 +63,13 @@ export function MarketOverview() {
           <LineChart title="HYスプレッド（%）" series={[{ data: get('BAMLH0A0HYM2')! }].filter((s) => s.data)} />
           <AnalysisPanel />
           <EventsPanel />
+          <StatusPanel />
           <p className="text-sm text-slate-400">
-            手入力の更新状況のみ未移行です（予定・ニュース・アラート・要約は自動化済み）。当面は
+            旧画面の手入力項目（予定・ニュース・アラート・要約・更新状況）はすべて自動化へ移行済みです。
             <a href="/legacy.html" className="mx-1 text-sky-400 underline">
               既存ダッシュボード
             </a>
-            で確認してください。
+            は比較用に残しています。
           </p>
         </>
       )}

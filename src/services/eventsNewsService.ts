@@ -36,3 +36,16 @@ export interface NewsData {
 export function fetchNews(signal?: AbortSignal) {
   return fetchJson<NewsData>('/api/news', { signal, timeoutMs: 30000 });
 }
+
+export interface SourceStatusRow {
+  group: string;
+  label: string;
+  source: string;
+  latestDate: string | null;
+  ok: boolean;
+  error: string | null;
+}
+export interface StatusData { rows: SourceStatusRow[] }
+export function fetchStatus(signal?: AbortSignal) {
+  return fetchJson<StatusData>('/api/status', { signal, timeoutMs: 60000 });
+}
